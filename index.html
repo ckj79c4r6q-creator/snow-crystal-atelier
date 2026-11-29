@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="雪晶标本室——一件以温度与过饱和度为参数、实时生成六重对称雪晶的交互式代码作品。">
+<meta name="theme-color" content="#050b14">
+<title>雪晶标本室 · 代码凝冬 2026</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="is-loading">
+
+<!-- 背景：夜空 / 极光 / 山峦 / 雪原 -->
+<canvas id="bg" class="layer" aria-hidden="true"></canvas>
+<!-- 前景：近景飞雪与粒子 -->
+<canvas id="fx" class="layer layer--front" aria-hidden="true"></canvas>
+
+<div class="vignette" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">✦</span>
+    <span class="brand-text">
+      <b>代码凝冬</b>
+      <i>ALGORITHMIC WINTER · 2026</i>
+    </span>
+  </div>
+  <div class="topbar-right">
+    <button class="ghost-btn" id="btnSound" type="button" aria-pressed="false">
+      <span class="sound-dot" aria-hidden="true"></span>声音 <em>OFF</em>
+    </button>
+    <button class="ghost-btn" id="btnAbout" type="button">关于 <em>H</em></button>
+    <button class="ghost-btn" id="btnFull" type="button">全屏 <em>F</em></button>
+  </div>
+</header>
+
+<main class="stage">
+
+  <!-- 标题区 -->
+  <section class="intro">
+    <div class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>GENERATIVE ATLAS · NO. 01</div>
+    <h1 class="title"><span>雪晶</span><span class="title-ice">标本室</span></h1>
+    <div class="title-en">THE SNOW CRYSTAL ATELIER</div>
+    <div class="title-rule" aria-hidden="true"></div>
+    <p class="lead">一片雪，是温度与湿度的函数。<br>在这里，算法替你守住一场冬天。</p>
+    <p class="lead-sub">移动鼠标唤风，拖动温度轴，<br>看六重对称如何长成不同的冬天。</p>
+    <div class="seal" aria-hidden="true"><span>冬</span><i>2026</i></div>
+  </section>
+
+  <!-- 雪晶标本 -->
+  <section class="specimen-wrap" aria-label="实时生成的雪晶标本">
+    <canvas id="specimen" width="720" height="720"></canvas>
+    <div class="specimen-tag specimen-tag--tl"><i>POLARIZED</i><span>×2.4</span></div>
+    <div class="specimen-tag specimen-tag--br"><i>PLATE Ø</i><span>0.8 mm</span></div>
+    <div class="hex-labels" aria-hidden="true">
+      <span style="left:50%;top:2.5%">0°</span>
+      <span style="left:91.1%;top:26.2%">60°</span>
+      <span style="left:91.1%;top:73.8%">120°</span>
+      <span style="left:50%;top:97.5%">180°</span>
+      <span style="left:8.9%;top:73.8%">240°</span>
+      <span style="left:8.9%;top:26.2%">300°</span>
+    </div>
+  </section>
+
+  <!-- 标本信息 -->
+  <aside class="info-panel">
+    <div class="panel-kicker">CURRENT SPECIMEN<span id="specNo">NO. 07</span></div>
+    <h2 id="habitName">星状枝晶</h2>
+    <div class="habit-en" id="habitEn">STELLAR DENDRITE</div>
+    <div class="habit-latin">H₂O · ICE Ih · P6₃/mmc</div>
+    <div class="panel-rule" aria-hidden="true"></div>
+
+    <dl class="metrics">
+      <div>
+        <dt>温度 <i>TEMPERATURE</i></dt>
+        <dd id="mTemp">−15.0<small>°C</small></dd>
+      </div>
+      <div>
+        <dt>过饱和度 <i>SUPERSATURATION</i></dt>
+        <dd id="mHum">0.72</dd>
+      </div>
+      <div>
+        <dt>生长代数 <i>GENERATION</i></dt>
+        <dd id="mGen">06</dd>
+      </div>
+      <div>
+        <dt>对称 <i>SYMMETRY</i></dt>
+        <dd>6<small>−fold</small></dd>
+      </div>
+    </dl>
+
+    <div class="density">
+      <div class="density-head"><span>枝晶密度 DENDRICITY</span><span id="mDensity">0.84</span></div>
+      <div class="bar" aria-hidden="true"><i id="densityBar"></i></div>
+      <div class="bar-scale" aria-hidden="true"><span>0</span><span>1.0</span></div>
+    </div>
+
+    <div class="nakaya">
+      <canvas id="nakaya" width="300" height="156" aria-label="中谷图：温度与过饱和度对应的雪晶形态"></canvas>
+      <div class="nakaya-cap">中谷图 · 温度 × 过饱和度 → 晶型</div>
+    </div>
+  </aside>
+
+  <!-- 参数控制 -->
+  <section class="dock" aria-label="生长参数控制">
+    <div class="dock-head">
+      <span>生长参数 <i>GROWTH PARAMETERS</i></span>
+      <span class="dock-hint">拖动滑块 · 实时生长</span>
+    </div>
+    <div class="slider-row">
+      <label for="temp">温度 <i>TEMP</i></label>
+      <input id="temp" type="range" min="-25" max="0" step="0.5" value="-15" aria-label="温度，零下 25 到 0 摄氏度">
+      <output id="tempOut" for="temp">−15.0 °C</output>
+    </div>
+    <div class="slider-row">
+      <label for="hum">过饱和度 <i>SUPER</i></label>
+      <input id="hum" type="range" min="0.10" max="1.00" step="0.01" value="0.72" aria-label="过饱和度，0.1 到 1.0">
+      <output id="humOut" for="hum">0.72</output>
+    </div>
+    <div class="actions">
+      <button class="btn btn--primary" id="btnSeed" type="button">新种子 <em>R</em></button>
+      <button class="btn" id="btnCatch" type="button">收入标本册 <em>S</em></button>
+    </div>
+  </section>
+
+  <!-- 标本册 -->
+  <section class="atlas" aria-label="标本册">
+    <div class="atlas-head">
+      <span>标本册 <i>ATLAS</i></span>
+      <span id="atlasCount">00 / 05</span>
+    </div>
+    <div class="atlas-slots" id="atlasSlots"></div>
+  </section>
+
+  <div class="hint" id="hint">拖拽旋转 · 移动唤风 · 点击晶体特写 · 空格凝固</div>
+  <div class="freeze-tag" id="freezeTag" hidden>时间 · 已凝固</div>
+
+  <div class="focus-caption" id="focusCaption" hidden>
+    <div class="fc-kicker">DETAIL VIEW · 按 ESC 或再次点击返回</div>
+    <div class="fc-name" id="fcName">星状枝晶</div>
+    <div class="fc-meta" id="fcMeta">STELLAR DENDRITE · −15.0 °C · 过饱和度 0.72</div>
+  </div>
+</main>
+
+<!-- 标本册全屏 -->
+<div class="overlay" id="galleryOverlay" hidden>
+  <div class="overlay-inner">
+    <button class="overlay-close" type="button" data-close aria-label="关闭">×</button>
+    <div class="overlay-head">
+      <div class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>ATLAS · COLLECTED SPECIMENS</div>
+      <h2>标本册</h2>
+      <p>每一次调温，都是一次不可复现的结晶。</p>
+    </div>
+    <div class="gallery-grid" id="galleryGrid"></div>
+    <div class="overlay-foot">按 <em>G</em> 关闭 · 点击标本可载入观察</div>
+  </div>
+</div>
+
+<!-- 关于 -->
+<div class="overlay" id="aboutOverlay" hidden>
+  <div class="overlay-inner overlay-inner--about">
+    <button class="overlay-close" type="button" data-close aria-label="关闭">×</button>
+    <div class="overlay-head">
+      <div class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>ABOUT THE WORK</div>
+      <h2>关于这间标本室</h2>
+    </div>
+    <div class="about-grid">
+      <div class="about-col">
+        <p class="about-big">雪是冬天最小的建筑。</p>
+        <p>每一片雪晶，都是温度与湿度在六方晶系里写下的结果：−2℃ 长成薄板，−5℃ 抽出细针，−15℃ 舒展成枝晶。我们把这套“天气的语法”搬进浏览器，做成一间可以亲手调参的标本室——温度轴替代季节，过饱和度替代云层，鼠标掠过的地方生出风。</p>
+        <p>观众不是在看一场下雪，而是在培育一片雪，并看它如何长成不同的冬天。代码在这里不是工具，而是温室：分形算法负责生长，噪声场负责风，六重对称负责秩序；每一次参数的微小改变，都会让这片雪成为不可复现的一枚。</p>
+        <p class="about-sign">代码凝冬 · 算法绘寒　参赛作品 No.01</p>
+      </div>
+      <div class="about-col about-col--meta">
+        <div class="meta-block">
+          <h3>技术 <i>TECH</i></h3>
+          <ul>
+            <li>Canvas 2D · 零第三方依赖</li>
+            <li>参数化六重对称生长模型</li>
+            <li>值噪声风场 + 指针涡旋</li>
+            <li>中谷图形态映射（非分子模拟）</li>
+            <li>1024px 离屏缓存 · 自适应画质</li>
+          </ul>
+        </div>
+        <div class="meta-block">
+          <h3>操作 <i>CONTROLS</i></h3>
+          <ul>
+            <li>拖动晶体 · 旋转标本</li>
+            <li>移动鼠标 · 改变风向</li>
+            <li>空格 · 凝固 / 继续时间</li>
+            <li>R 新种子 · S 收藏 · G 标本册</li>
+          </ul>
+        </div>
+        <div class="meta-block">
+          <h3>说明 <i>NOTE</i></h3>
+          <p class="meta-note">晶型由温度与过饱和度启发式映射生成，用于视觉与交互表达，并非真实晶体生长的物理模拟。</p>
+        </div>
+      </div>
+    </div>
+    <div class="overlay-foot">人工智能学院 · 代码凝冬 2026 · 原创作品</div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<noscript><div class="noscript">本作品需要启用 JavaScript 才能生长雪晶。</div></noscript>
+
+<script src="assets/js/noise.js"></script>
+<script src="assets/js/crystal.js"></script>
+<script src="assets/js/scene.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
